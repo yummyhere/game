@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Connect Four | Classic Strategy Game</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Segoe UI', 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+      padding: 20px;
+    }
+
+    /* Main Game Container */
+    .game-container {
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(2px);
+      border-radius: 64px;
+      padding: 28px 24px 32px 24px;
+      box-shadow: 0 25px 45px -12px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1);
+      transition: all 0.2s;
+    }
+
+    .game-panel {
+      background: #0f172a;
+      border-radius: 48px;
+      padding: 24px 20px 20px 20px;
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.3), 0 8px 20px rgba(0,0,0,0.4);
+    }
+
+    /* Header */
+    .game-header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .game-title {
+      font-size: 2.5rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #fbbf24, #ef4444);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    /* Turn indicator */
+    .turn-card {
+      background: #1e293b;
+      border-radius: 60px;
+      padding: 8px 24px;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.3), 0 4px 8px rgba(0,0,0,0.2);
+    }
+
+    .turn-dot {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      transition: background 0.2s;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.3);
+    }
+
+    .turn-text {
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: #f1f5f9;
+      letter-spacing: 0.3px;
+    }
+
+    /* Scoreboard */
+    .scoreboard {
+      display: flex;
+      justify-content: center;
+      gap: 40px;
+      margin-bottom: 28px;
+      background: #0f172a;
+      padding: 10px 20px;
+      border-radius: 80px;
+      width: fit-content;
+      margin-left: auto;
+      margin-right: auto;
+      border: 1px solid #334155;
+    }
+
+    .score-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #1e293b;
+      padding: 6px 20px;
+      border-radius: 40px;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: #e2e8f0;
+    }
+
+    .score-dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px black;
+    }
+
+    .score-value {
+      font-size: 1.4rem;
+      font-weight: 800;
+      margin-left: 6px;
+      min-width: 36px;
+      text-align: center;
+    }
+
+    /* Board Grid */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 10px;
+      background: #1e293b;
+      padding: 20px 18px;
+      border-radius: 60px;
+      box-shadow: inset 0 3px 8px rgba(0,0,0,0.4), 0 12px 24px rgba(0,0,0,0.3);
+      margin-bottom: 20px;
+    }
+
+    .cell {
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      max-width: 80px;
+      min-width: 42px;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+      box-shadow: inset 0 -2px 0 rgba(0,0,0,0.2), 0 0 0 2px rgba(255,255,255,0.05);
+      background: #334155;
+    }
+
+    .cell:hover:not(.taken) {
+      transform: scale(1.08);
+      filter: brightness(1.1);
+      box-shadow: 0 0 0 3px rgba(255,215,0,0.6), inset 0 -1px 0 rgba(0,0,0,0.2);
+    }
+
+    .cell.taken {
+      cursor: default;
+      filter: drop-shadow(0 4px 4px rgba(0,0,0,0.3));
+    }
+
+    /* Drop animation */
+    @keyframes dropSmooth {
+      0% {
+        transform: translateY(-350%) scale(0.8);
+        opacity: 0;
+      }
+      40% {
+        transform: translateY(10%) scale(1.02);
+      }
+      70% {
+        transform: translateY(-5%) scale(0.98);
+      }
+      100% {
+        transform: translateY(0) scale(1);
+        opacity: 1;
+      }
+    }
+
+    .cell.drop-animation {
+      animation: dropSmooth 0.38s cubic-bezier(0.34, 1.2, 0.64, 1) forwards;
+    }
+
+    /* Win highlight glow */
+    @keyframes winGlow {
+      0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.7), inset 0 0 0 rgba(0,0,0,0); }
+      50% { box-shadow: 0 0 0 6px rgba(255, 215, 0, 0.9), inset 0 0 5px rgba(255,255,200,0.8); }
+      100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.7), inset 0 0 0 rgba(0,0,0,0); }
+    }
+
+    .cell.win-highlight {
+      animation: winGlow 0.9s infinite ease-in-out;
+      filter: brightness(1.1);
+      border: 1px solid gold;
+    }
+
+    /* Result banner */
+    .result-banner {
+      text-align: center;
+      font-weight: 800;
+      font-size: 1.5rem;
+      padding: 12px 20px;
+      border-radius: 60px;
+      margin: 12px auto 0;
+      display: inline-block;
+      width: auto;
+      background: #0f172a;
+      backdrop-filter: blur(8px);
+      letter-spacing: -0.3px;
+      transition: all 0.2s;
+    }
+
+    .result-banner.visible {
+      animation: fadeSlide 0.35s ease-out;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Reset Button */
+    .reset-btn {
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 1.1rem;
+      padding: 12px 32px;
+      border: none;
+      border-radius: 40px;
+      background: #ef4444;
+      color: white;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: block;
+      margin: 12px auto 0;
+      width: fit-content;
+      box-shadow: 0 5px 0 #991b1b;
+      letter-spacing: 0.5px;
+    }
+
+    .reset-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #991b1b;
+    }
+
+    /* responsive */
+    @media (max-width: 550px) {
+      .board { gap: 6px; padding: 14px 12px; }
+      .score-item { gap: 6px; padding: 4px 12px; font-size: 0.8rem; }
+      .score-value { font-size: 1.2rem; }
+      .turn-text { font-size: 0.9rem; }
+      .game-title { font-size: 1.8rem; }
+    }
+  </style>
+</head>
+<body>
+<div class="game-container" id="gameContainer">
+  <div class="game-panel">
+    <div class="game-header">
+      <div class="game-title" id="gameTitleText">CONNECT FOUR</div>
+      <div class="turn-card">
+        <div class="turn-dot" id="turnDot"></div>
+        <span class="turn-text" id="turnMessage">Red's Turn</span>
+      </div>
+    </div>
+
+    <div class="scoreboard" id="scoreArea">
+      <div class="score-item">
+        <div class="score-dot" id="p1Dot" style="background:#e63946;"></div>
+        <span id="p1Name">Red</span>
+        <span class="score-value" id="p1Score">0</span>
+      </div>
+      <div class="score-item">
+        <div class="score-dot" id="p2Dot" style="background:#f4d03f;"></div>
+        <span id="p2Name">Yellow</span>
+        <span class="score-value" id="p2Score">0</span>
+      </div>
+    </div>
+
+    <div class="board" id="connectBoard"></div>
+
+    <div class="result-banner" id="resultMessage"></div>
+    <button class="reset-btn" id="resetGameBtn">⟳ NEW GAME</button>
+  </div>
+</div>
+
+<script>
+  // ------------------------------
+  //  CONNECT FOUR CORE LOGIC
+  // ------------------------------
+  const ROWS = 6;
+  const COLS = 7;
+  let boardMatrix = [];        // 2D array 6x7 (0 empty, 1 red, 2 yellow)
+  let currentPlayer = 1;      // 1 = Red, 2 = Yellow
+  let gameActive = true;
+  let winPositions = [];       // store winning cells [{row, col}]
+  let scores = { 1: 0, 2: 0 };
+
+  // UI Elements
+  const boardContainer = document.getElementById('connectBoard');
+  const turnDot = document.getElementById('turnDot');
+  const turnMessageSpan = document.getElementById('turnMessage');
+  const p1ScoreSpan = document.getElementById('p1Score');
+  const p2ScoreSpan = document.getElementById('p2Score');
+  const p1NameSpan = document.getElementById('p1Name');
+  const p2NameSpan = document.getElementById('p2Name');
+  const resultBanner = document.getElementById('resultMessage');
+  const resetBtn = document.getElementById('resetGameBtn');
+  const gameTitleElem = document.getElementById('gameTitleText');
+
+  // Default theme & names (compatible with elementSdk if present, but standalone works)
+  let config = {
+    game_title: "CONNECT FOUR",
+    player_one_name: "Red",
+    player_two_name: "Yellow",
+    background_color: "#0f172a",
+    surface_color: "#1e293b",
+    text_color: "#f1f5f9",
+    primary_action: "#e63946",
+    secondary_action: "#f4d03f",
+    font_family: "Segoe UI, Outfit, system-ui",
+    font_size: 16
+  };
+
+  // Helper: lighten color for empty cells (optional)
+  function lightenColor(hex, percent) {
+    if (!hex) return "#334155";
+    let r, g, b;
+    if (hex.startsWith('#')) {
+      r = parseInt(hex.slice(1,3), 16);
+      g = parseInt(hex.slice(3,5), 16);
+      b = parseInt(hex.slice(5,7), 16);
+    } else {
+      return "#334155";
+    }
+    r = Math.min(255, r + percent);
+    g = Math.min(255, g + percent);
+    b = Math.min(255, b + percent);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  // apply styling from config (dynamic theming)
+  function applyTheme() {
+    const container = document.getElementById('gameContainer');
+    if (container) container.style.backgroundColor = config.background_color;
+    const panel = document.querySelector('.game-panel');
+    if (panel) panel.style.backgroundColor = config.surface_color;
+    document.body.style.fontFamily = config.font_family;
+    document.body.style.color = config.text_color;
+    gameTitleElem.style.color = config.text_color;
+    gameTitleElem.style.background = "none";
+    gameTitleElem.style.backgroundImage = `linear-gradient(135deg, ${config.secondary_action}, ${config.primary_action})`;
+    gameTitleElem.style.webkitBackgroundClip = "text";
+    gameTitleElem.style.backgroundClip = "text";
+    gameTitleElem.style.color = "transparent";
+    
+    // update player names & score dots
+    p1NameSpan.innerText = config.player_one_name;
+    p2NameSpan.innerText = config.player_two_name;
+    document.getElementById('p1Dot').style.backgroundColor = config.primary_action;
+    document.getElementById('p2Dot').style.backgroundColor = config.secondary_action;
+    
+    // update turn dot colors dynamically
+    if (!gameActive) return;
+    const playerColor = currentPlayer === 1 ? config.primary_action : config.secondary_action;
+    turnDot.style.backgroundColor = playerColor;
+    
+    // refresh board cell colors to match current theme (if any cells filled)
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cellDiv = document.querySelector(`.cell[data-row='${r}'][data-col='${c}']`);
+        if (cellDiv) {
+          const val = boardMatrix[r][c];
+          if (val === 1) cellDiv.style.backgroundColor = config.primary_action;
+          else if (val === 2) cellDiv.style.backgroundColor = config.secondary_action;
+          else cellDiv.style.backgroundColor = lightenColor(config.surface_color, 35);
+        }
+      }
+    }
+  }
+
+  // Initialize empty board matrix
+  function initBoardMatrix() {
+    boardMatrix = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+  }
+
+  // Render board UI from matrix (full redraw)
+  function renderBoard() {
+    boardContainer.innerHTML = '';
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        if (boardMatrix[r][c] !== 0) cell.classList.add('taken');
+        cell.dataset.row = r;
+        cell.dataset.col = c;
+        const value = boardMatrix[r][c];
+        if (value === 1) cell.style.backgroundColor = config.primary_action;
+        else if (value === 2) cell.style.backgroundColor = config.secondary_action;
+        else cell.style.backgroundColor = lightenColor(config.surface_color, 35);
+        cell.addEventListener('click', (function(col) { 
+          return function() { handleDrop(col); };
+        })(c));
+        boardContainer.appendChild(cell);
+      }
+    }
+    // re-apply win highlights if needed
+    if (winPositions.length > 0 && gameActive === false) {
+      for (let pos of winPositions) {
+        const winCell = document.querySelector(`.cell[data-row='${pos.row}'][data-col='${pos.col}']`);
+        if (winCell) winCell.classList.add('win-highlight');
+      }
+    }
+  }
+
+  // Check win (returns array of winning cells or null)
+  function checkWin(row, col, playerVal) {
+    const directions = [[1,0],[0,1],[1,1],[1,-1]];
+    for (let [dr, dc] of directions) {
+      let cells = [{row, col}];
+      // positive direction
+      for (let step = 1; step <= 3; step++) {
+        const nr = row + dr * step, nc = col + dc * step;
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && boardMatrix[nr][nc] === playerVal) {
+          cells.push({row: nr, col: nc});
+        } else break;
+      }
+      // negative direction
+      for (let step = 1; step <= 3; step++) {
+        const nr = row - dr * step, nc = col - dc * step;
+        if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && boardMatrix[nr][nc] === playerVal) {
+          cells.push({row: nr, col: nc});
+        } else break;
+      }
+      if (cells.length >= 4) {
+        return cells.slice(0,4);
+      }
+    }
+    return null;
+  }
+
+  // Check draw
+  function isDraw() {
+    for (let c = 0; c < COLS; c++) {
+      if (boardMatrix[0][c] === 0) return false;
+    }
+    return true;
+  }
+
+  // Drop piece logic
+  function handleDrop(col) {
+    if (!gameActive) return;
+    // find lowest empty row in column
+    let targetRow = -1;
+    for (let r = ROWS-1; r >= 0; r--) {
+      if (boardMatrix[r][col] === 0) {
+        targetRow = r;
+        break;
+      }
+    }
+    if (targetRow === -1) return; // column full
+    
+    // drop animation effect
+    const cellToAnimate = document.querySelector(`.cell[data-row='${targetRow}'][data-col='${col}']`);
+    if (cellToAnimate && !cellToAnimate.classList.contains('taken')) {
+      cellToAnimate.classList.add('drop-animation');
+      setTimeout(() => {
+        if (cellToAnimate) cellToAnimate.classList.remove('drop-animation');
+      }, 380);
+    }
+    
+    // update matrix
+    boardMatrix[targetRow][col] = currentPlayer;
+    // update color instantly
+    const newColor = currentPlayer === 1 ? config.primary_action : config.secondary_action;
+    if (cellToAnimate) {
+      cellToAnimate.style.backgroundColor = newColor;
+      cellToAnimate.classList.add('taken');
+    }
+    
+    // check win
+    const winningCells = checkWin(targetRow, col, currentPlayer);
+    if (winningCells) {
+      gameActive = false;
+      winPositions = winningCells;
+      // highlight winning cells
+      for (let w of winPositions) {
+        const wCell = document.querySelector(`.cell[data-row='${w.row}'][data-col='${w.col}']`);
+        if (wCell) wCell.classList.add('win-highlight');
+      }
+      // increase score
+      scores[currentPlayer] += 1;
+      updateScoreUI();
+      const winnerName = currentPlayer === 1 ? config.player_one_name : config.player_two_name;
+      showResult(`${winnerName} WINS! 🏆`, true);
+      return;
+    }
+    
+    // check draw
+    if (isDraw()) {
+      gameActive = false;
+      showResult("GAME DRAW! 🤝", false);
+      return;
+    }
+    
+    // switch player
+    currentPlayer = currentPlayer === 1 ? 2 : 1;
+    updateTurnUI();
+    // re-render board (but already updated colors, just sync)
+    // ensure no leftover highlight issues
+  }
+  
+  function showResult(message, isWin) {
+    resultBanner.innerText = message;
+    resultBanner.classList.add('visible');
+    resultBanner.style.background = config.surface_color;
+    resultBanner.style.color = config.text_color;
+    resultBanner.style.border = `2px solid ${isWin ? (currentPlayer === 1 ? config.primary_action : config.secondary_action) : '#facc15'}`;
+  }
+  
+  function updateScoreUI() {
+    p1ScoreSpan.innerText = scores[1];
+    p2ScoreSpan.innerText = scores[2];
+  }
+  
+  function updateTurnUI() {
+    if (!gameActive) return;
+    const playerColor = currentPlayer === 1 ? config.primary_action : config.secondary_action;
+    turnDot.style.backgroundColor = playerColor;
+    const playerName = currentPlayer === 1 ? config.player_one_name : config.player_two_name;
+    turnMessageSpan.innerText = `${playerName}'s Turn`;
+  }
+  
+  // reset game (keep scores optional? we keep scores for better UX, but new game should not reset scores? 
+  // classic "New Game" resets board but keeps scores. We'll provide full reset with keep scores? 
+  // Better: reset board but keep accumulated scores (typical arcade). 
+  // But we also implement reset board only. Scores remain.
+  function resetGameBoard() {
+    initBoardMatrix();
+    gameActive = true;
+    currentPlayer = 1;
+    winPositions = [];
+    resultBanner.classList.remove('visible');
+    resultBanner.innerText = '';
+    renderBoard();
+    updateTurnUI();
+    // ensure no leftover animation glitch
+    applyTheme(); // reapply consistent colors
+  }
+  
+  // full reset including scores? Optional but we add secondary: button does NEW GAME (board only)
+  // Also provide "Reset Scores" if needed? but not needed.
+  
+  // SDK compatibility (window.elementSdk might be missing in standalone, so we check)
+  // The original problem: code tried to call elementSdk.init but elementSdk might not be defined.
+  // We'll make robust: if elementSdk exists, use it, else just work normally.
+  function initializeGame() {
+    initBoardMatrix();
+    gameActive = true;
+    currentPlayer = 1;
+    winPositions = [];
+    scores = { 1: 0, 2: 0 };
+    updateScoreUI();
+    renderBoard();
+    updateTurnUI();
+    applyTheme();
+  }
+  
+  // event listeners
+  resetBtn.addEventListener('click', () => {
+    resetGameBoard();
+  });
+  
+  // Support for elementSdk config (if the host provides)
+  if (window.elementSdk && typeof window.elementSdk.init === 'function') {
+    try {
+      window.elementSdk.init({
+        defaultConfig: config,
+        onConfigChange: (newCfg) => {
+          config = { ...config, ...newCfg };
+          applyTheme();
+          renderBoard();  // refresh board colors
+          updateTurnUI();
+          if (!gameActive && resultBanner.innerText) {
+            // keep banner theming
+            resultBanner.style.background = config.surface_color;
+            resultBanner.style.color = config.text_color;
+          }
+        },
+        mapToCapabilities: (cfg) => ({
+          recolorables: [
+            { get: () => cfg.background_color, set: (v) => { cfg.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+            { get: () => cfg.surface_color, set: (v) => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+            { get: () => cfg.text_color, set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+            { get: () => cfg.primary_action, set: (v) => { cfg.primary_action = v; window.elementSdk.setConfig({ primary_action: v }); } },
+            { get: () => cfg.secondary_action, set: (v) => { cfg.secondary_action = v; window.elementSdk.setConfig({ secondary_action: v }); } }
+          ],
+          fontEditable: {
+            get: () => cfg.font_family,
+            set: (v) => { cfg.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+          },
+          fontSizeable: {
+            get: () => cfg.font_size,
+            set: (v) => { cfg.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+          }
+        }),
+        mapToEditPanelValues: (cfg) => new Map([
+          ["game_title", cfg.game_title],
+          ["player_one_name", cfg.player_one_name],
+          ["player_two_name", cfg.player_two_name]
+        ])
+      });
+    } catch(e) { console.warn("SDK init issue", e); }
+  } else {
+    // no SDK, just run standalone
+    console.log("Running Connect Four standalone mode");
+  }
+  
+  // final start
+  initializeGame();
+  
+  // Additional fix: ensure that if someone clicks on cell while gameActive false it doesn't break
+  // Also ensure column full detection robust.
+  // handle edge: win highlight cleanup on reset
+</script>
+</body>
+</html>
